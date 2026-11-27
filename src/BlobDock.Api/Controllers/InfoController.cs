@@ -1,8 +1,10 @@
+using BlobDock.Api.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BlobDock.Api.Controllers;
 
 [ApiController]
+[RequireApiKey]
 [Route("api/info")]
 public sealed class InfoController : ControllerBase
 {

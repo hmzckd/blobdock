@@ -14,6 +14,7 @@ namespace BlobDock.Tests;
 public sealed class BlobDockApp : IAsyncLifetime
 {
     public const string Bucket = "blobdock";
+    public const string ApiKey = "test-api-key-0123456789";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
         .WithDatabase("blobdock")
@@ -40,6 +41,14 @@ public sealed class BlobDockApp : IAsyncLifetime
 
     public HttpClient CreateClient() => Factory.CreateClient();
 
+    public HttpClient CreateApiClient() => WithApiKey(Factory.CreateClient());
+
+    public static HttpClient WithApiKey(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Add("X-Api-Key", ApiKey);
+        return client;
+    }
+
     public WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder> configure) =>
         Factory.WithWebHostBuilder(configure);
 
@@ -59,6 +68,7 @@ public sealed class BlobDockApp : IAsyncLifetime
             builder.UseSetting("Storage:AccessKey", "blobdock");
             builder.UseSetting("Storage:SecretKey", "blobdock-secret");
             builder.UseSetting("Storage:Bucket", Bucket);
+            builder.UseSetting("ApiKey:Key", ApiKey);
         });
 
         _ = _factory.Server;

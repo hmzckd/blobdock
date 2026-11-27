@@ -16,3 +16,6 @@
 | **Part** | One numbered piece of an upload (`upload_parts`). Parts are numbered from 1. |
 | **Migration** | A versioned schema change (EF Core migrations in `src/BlobDock.Core/Data/Migrations`). The API applies them on startup. |
 | **Testcontainers** | A library that starts real Docker containers (PostgreSQL, RustFS) for the tests and removes them afterwards. |
+| **Multipart upload** | The S3 way to upload a big object in numbered parts: start it (`CreateMultipartUpload`), send parts (`UploadPart`), then join them (`CompleteMultipartUpload`) or cancel it (`AbortMultipartUpload`). |
+| **API key** | A shared secret in the `X-Api-Key` header. Every `/api/...` endpoint needs it; `/health` and signed download links do not. |
+| **ProblemDetails** | The standard JSON error format (RFC 9457): `type`, `title`, `status`, `detail`. Every BlobDock error uses it. |

@@ -2,6 +2,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using BlobDock.Core.Data;
 using BlobDock.Core.Storage;
+using BlobDock.Core.Uploads;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,8 @@ public static class ServiceCollectionExtensions
             };
             return new AmazonS3Client(new BasicAWSCredentials(options.AccessKey, options.SecretKey), config);
         });
+
+        services.AddOptions<UploadOptions>().Bind(configuration.GetSection(UploadOptions.Section));
 
         services.AddSingleton(TimeProvider.System);
 

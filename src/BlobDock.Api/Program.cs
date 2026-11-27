@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BlobDock.Api;
 using BlobDock.Api.Health;
+using BlobDock.Api.Security;
 using BlobDock.Core;
 using BlobDock.Core.Storage;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -10,7 +12,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBlobDockCore(builder.Configuration);
 builder.Services.AddSingleton<BucketInitializer>();
-builder.Services.AddControllers();
+
+builder.Services.AddOptions<ApiKeyOptions>()
+    .Bind(builder.Configuration.GetSection(ApiKeyOptions.Section))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper)));
+
 builder.Services.AddHealthChecks()
     .AddCheck<PostgresHealthCheck>("postgres")
     .AddCheck<ObjectStorageHealthCheck>("storage");
@@ -18,6 +30,9 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 await app.InitializeAsync();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteHealthAsync });
