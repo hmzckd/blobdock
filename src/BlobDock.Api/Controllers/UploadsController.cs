@@ -26,7 +26,8 @@ public sealed partial class UploadsController(
     IOptions<StorageOptions> storage,
     IOptions<UploadOptions> limits,
     IThumbnailScheduler thumbnails,
-    TimeProvider time) : ControllerBase
+    TimeProvider time,
+    ILogger<UploadsController> logger) : ControllerBase
 {
     private const string DefaultContentType = "application/octet-stream";
     public const string Sha256Header = "X-Content-SHA256";
@@ -310,7 +311,14 @@ public sealed partial class UploadsController(
             await transaction.CommitAsync(ct);
         }
 
-        thumbnails.Schedule(file.Id);
+        try
+        {
+            thumbnails.Schedule(file.Id);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not queue the thumbnail of {FileId}; the sweeper will queue it later", file.Id);
+        }
 
         return Created($"/api/files/{file.Id}", new CompleteUploadResponse(file.Id, file.Size, file.Sha256));
     }

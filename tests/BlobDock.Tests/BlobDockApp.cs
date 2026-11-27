@@ -1,5 +1,8 @@
 using Amazon.S3;
 using BlobDock.Core.Data;
+using BlobDock.Core.Thumbnails;
+using Hangfire;
+using Microsoft.AspNetCore.TestHost;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
@@ -51,7 +54,12 @@ public sealed class BlobDockApp : IAsyncLifetime
     }
 
     public WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder> configure) =>
-        Factory.WithWebHostBuilder(configure);
+        Factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton<IThumbnailScheduler>(new RecordingThumbnailScheduler()));
+            configure(builder);
+        });
 
     public Dictionary<string, string?> Settings => new()
     {
@@ -73,6 +81,7 @@ public sealed class BlobDockApp : IAsyncLifetime
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Postgres", ConnectionString);
             builder.UseSetting("Storage:ServiceUrl", StorageUrl);
             builder.UseSetting("Storage:AccessKey", "blobdock");
@@ -84,6 +93,7 @@ public sealed class BlobDockApp : IAsyncLifetime
         });
 
         _ = _factory.Server;
+        _ = _factory.Services.GetRequiredService<JobStorage>();
     }
 
     public async ValueTask DisposeAsync()

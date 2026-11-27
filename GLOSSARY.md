@@ -41,3 +41,6 @@
 | **Magic bytes** | The first bytes of a file that tell its real format, for example `89 50 4E 47` for PNG. We trust them, not the `Content-Type` the client sent. |
 | **Thumbnail** | A small WebP copy of an image, at most 256 pixels wide, stored as `thumbnails/{fileId}.webp`. |
 | **Image bomb** | A small file that decodes into a huge image and fills the memory. We check the pixel count before decoding. |
+| **Recurring job** | A job Hangfire runs on a schedule (cron). BlobDock has `expire-uploads`, `purge-deleted-files` and `requeue-thumbnails`. |
+| **Sweeper** | A recurring job that looks for work that should have happened but did not (a thumbnail still `PENDING` after 10 minutes) and queues it again. |
+| **Soft delete** | Deleting by setting `deleted_at` instead of removing the row. The file disappears from the API at once; its bytes are removed later. |

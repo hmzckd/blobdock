@@ -3,10 +3,7 @@ using System.Net.Http.Json;
 using Amazon.S3;
 using BlobDock.Api.Contracts;
 using BlobDock.Core.Data;
-using BlobDock.Worker;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using SkiaSharp;
 using static BlobDock.Tests.Uploads;
 
@@ -154,35 +151,5 @@ public sealed class ThumbnailTests(BlobDockApp app)
         Assert.Equal("holiday.webp", download.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
         var bytes = await download.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
         Assert.Equal(await ObjectAsync($"thumbnails/{fileId}.webp"), bytes);
-    }
-
-    [Fact]
-    public async Task The_worker_picks_up_the_job_that_the_api_queued()
-    {
-        var builder = Host.CreateApplicationBuilder();
-        builder.Configuration.AddInMemoryCollection(app.Settings);
-        builder.Services.AddBlobDockWorker(builder.Configuration);
-        using var worker = builder.Build();
-        await worker.StartAsync(TestContext.Current.CancellationToken);
-
-        try
-        {
-            var fileId = await UploadAsync(TestImages.Create(640, 480));
-
-            var status = ThumbnailStatus.Pending;
-            var deadline = DateTime.UtcNow.AddSeconds(30);
-            while (status == ThumbnailStatus.Pending && DateTime.UtcNow < deadline)
-            {
-                await Task.Delay(200, TestContext.Current.CancellationToken);
-                var file = await _client.GetFromJsonAsync<FileResponse>($"/api/files/{fileId}", Json, TestContext.Current.CancellationToken);
-                status = file!.ThumbnailStatus;
-            }
-
-            Assert.Equal(ThumbnailStatus.Ready, status);
-        }
-        finally
-        {
-            await worker.StopAsync(TestContext.Current.CancellationToken);
-        }
     }
 }

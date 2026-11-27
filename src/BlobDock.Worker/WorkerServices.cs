@@ -1,5 +1,7 @@
 using BlobDock.Core;
+using BlobDock.Core.Maintenance;
 using BlobDock.Core.Thumbnails;
+using BlobDock.Worker.Maintenance;
 using BlobDock.Worker.Thumbnails;
 using Hangfire;
 
@@ -13,6 +15,8 @@ public static class WorkerServices
         services.AddBlobDockJobs(configuration);
         services.Configure<ThumbnailOptions>(configuration.GetSection(ThumbnailOptions.Section));
         services.AddScoped<IThumbnailJob, ThumbnailJob>();
+        services.AddScoped<IMaintenanceJobs, MaintenanceJobs>();
+        services.AddHostedService<RecurringJobsRegistration>();
 
         services.AddHangfireServer(options =>
         {

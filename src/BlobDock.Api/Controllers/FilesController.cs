@@ -69,6 +69,17 @@ public sealed class FilesController(
         return new LinkResponse(url, DateTimeOffset.FromUnixTimeSeconds(expiresAt.ToUnixTimeSeconds()));
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var deleted = await db.Files
+            .Where(f => f.Id == id && f.DeletedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(f => f.DeletedAt, now), ct);
+
+        return deleted == 1 ? NoContent() : FileNotFound();
+    }
+
     private Task<StoredFile?> FindAsync(Guid id, CancellationToken ct) =>
         db.Files.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id && f.DeletedAt == null, ct);
 
