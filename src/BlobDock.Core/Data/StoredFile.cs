@@ -10,6 +10,8 @@ public sealed class StoredFile
     public required string ObjectKey { get; set; }
     public ThumbnailStatus ThumbnailStatus { get; set; }
     public string? ThumbnailKey { get; set; }
+    public long? ThumbnailSize { get; set; }
+    public string? ThumbnailSha256 { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
     public DateTimeOffset? ObjectDeletedAt { get; set; }

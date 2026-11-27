@@ -53,6 +53,15 @@ public sealed class BlobDockApp : IAsyncLifetime
     public WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder> configure) =>
         Factory.WithWebHostBuilder(configure);
 
+    public Dictionary<string, string?> Settings => new()
+    {
+        ["ConnectionStrings:Postgres"] = ConnectionString,
+        ["Storage:ServiceUrl"] = StorageUrl,
+        ["Storage:AccessKey"] = "blobdock",
+        ["Storage:SecretKey"] = "blobdock-secret",
+        ["Storage:Bucket"] = Bucket
+    };
+
     public IAmazonS3 S3 => Factory.Services.GetRequiredService<IAmazonS3>();
 
     public BlobDockDbContext CreateDbContext() =>

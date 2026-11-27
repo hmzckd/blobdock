@@ -35,3 +35,9 @@
 | **Range request** | `Range: bytes=600-` asks for only part of a file. The answer is `206 Partial Content` with `Content-Range: bytes 600-999/1000`. This is how a broken download continues. |
 | **`If-Range`** | "Send me the range only if the file is still the one with this ETag; otherwise send the whole file." It stops a resumed download from gluing two different files together. |
 | **`nosniff`** | `X-Content-Type-Options: nosniff` tells the browser to trust our `Content-Type` and not guess, so an uploaded HTML file is never run as a page. |
+| **Background job** | Work that runs outside the HTTP request, so the user does not wait for it. Creating a thumbnail is one. |
+| **Worker** | `BlobDock.Worker`, a separate process that runs background jobs. The API only puts jobs into the queue. |
+| **Hangfire** | A .NET library for background jobs. Jobs are stored in PostgreSQL (schema `hangfire`), retried on failure and shown on a dashboard (`/hangfire` in development). |
+| **Magic bytes** | The first bytes of a file that tell its real format, for example `89 50 4E 47` for PNG. We trust them, not the `Content-Type` the client sent. |
+| **Thumbnail** | A small WebP copy of an image, at most 256 pixels wide, stored as `thumbnails/{fileId}.webp`. |
+| **Image bomb** | A small file that decodes into a huge image and fills the memory. We check the pixel count before decoding. |

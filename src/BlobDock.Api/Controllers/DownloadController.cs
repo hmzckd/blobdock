@@ -39,13 +39,23 @@ public sealed class DownloadController(
         }
 
         var file = await db.Files.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id && f.DeletedAt == null, ct);
-        if (file is null || variant == FileVariant.Thumbnail)
+        if (file is null)
         {
             return Problems.Result(HttpContext, StatusCodes.Status404NotFound, "File not found.");
         }
 
-        var download = new Payload(file.ObjectKey, file.Size, $"\"{file.Sha256}\"", file.ContentType, file.FileName);
-        return await SendAsync(download, ct);
+        if (variant == FileVariant.Original)
+        {
+            return await SendAsync(new Payload(file.ObjectKey, file.Size, $"\"{file.Sha256}\"", file.ContentType, file.FileName), ct);
+        }
+
+        if (file is not { ThumbnailStatus: ThumbnailStatus.Ready, ThumbnailKey: { } key, ThumbnailSize: { } size, ThumbnailSha256: { } sha256 })
+        {
+            return Problems.Result(HttpContext, StatusCodes.Status404NotFound, "Thumbnail not found.");
+        }
+
+        var name = $"{Path.GetFileNameWithoutExtension(file.FileName)}.webp";
+        return await SendAsync(new Payload(key, size, $"\"{sha256}\"", "image/webp", name), ct);
     }
 
     private async Task<IActionResult> SendAsync(Payload download, CancellationToken ct)

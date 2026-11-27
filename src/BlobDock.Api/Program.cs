@@ -6,7 +6,7 @@ using BlobDock.Api.Links;
 using BlobDock.Api.Security;
 using BlobDock.Core;
 using BlobDock.Core.Storage;
-using BlobDock.Core.Thumbnails;
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -15,7 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBlobDockCore(builder.Configuration);
 builder.Services.AddSingleton<BucketInitializer>();
-builder.Services.AddSingleton<IThumbnailScheduler, NoThumbnailScheduler>();
+builder.Services.AddBlobDockJobs(builder.Configuration);
 
 builder.Services.AddOptions<ApiKeyOptions>()
     .Bind(builder.Configuration.GetSection(ApiKeyOptions.Section))
@@ -43,6 +43,11 @@ await app.InitializeAsync();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard("/hangfire");
+}
 
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteHealthAsync });

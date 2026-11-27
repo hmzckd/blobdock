@@ -36,6 +36,7 @@ public sealed class BlobDockDbContext(DbContextOptions<BlobDockDbContext> option
             file.Property(f => f.FileName).HasMaxLength(255);
             file.Property(f => f.ContentType).HasMaxLength(255);
             file.Property(f => f.Sha256).HasColumnName("sha256").HasMaxLength(64);
+            file.Property(f => f.ThumbnailSha256).HasColumnName("thumbnail_sha256").HasMaxLength(64);
             file.Property(f => f.ThumbnailStatus).HasConversion(new UpperSnakeCaseEnumConverter<ThumbnailStatus>()).HasMaxLength(20);
         });
     }

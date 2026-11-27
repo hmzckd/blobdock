@@ -72,6 +72,15 @@ namespace BlobDock.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("thumbnail_key");
 
+                    b.Property<string>("ThumbnailSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("thumbnail_sha256");
+
+                    b.Property<long?>("ThumbnailSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("thumbnail_size");
+
                     b.Property<string>("ThumbnailStatus")
                         .IsRequired()
                         .HasMaxLength(20)

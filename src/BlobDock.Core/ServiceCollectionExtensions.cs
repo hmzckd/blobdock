@@ -1,6 +1,9 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using BlobDock.Core.Data;
+using BlobDock.Core.Thumbnails;
+using Hangfire;
+using Hangfire.PostgreSql;
 using BlobDock.Core.Storage;
 using BlobDock.Core.Uploads;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +46,30 @@ public static class ServiceCollectionExtensions
         services.AddOptions<UploadOptions>().Bind(configuration.GetSection(UploadOptions.Section));
 
         services.AddSingleton(TimeProvider.System);
+
+        return services;
+    }
+
+    public static IServiceCollection AddBlobDockJobs(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("Postgres")
+            ?? throw new InvalidOperationException("ConnectionStrings:Postgres is missing.");
+
+        services.AddHangfire(config => config
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(
+                options => options.UseNpgsqlConnection(connectionString),
+                new PostgreSqlStorageOptions
+                {
+                    SchemaName = "hangfire",
+                    PrepareSchemaIfNecessary = true,
+                    EnableLongPolling = true,
+                    QueuePollInterval = TimeSpan.FromSeconds(5)
+                }));
+
+        services.AddSingleton<IThumbnailScheduler, HangfireThumbnailScheduler>();
 
         return services;
     }
