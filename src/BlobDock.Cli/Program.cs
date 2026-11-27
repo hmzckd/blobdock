@@ -39,12 +39,20 @@ public static class Program
         {
             switch (args[0])
             {
+                case "upload" when !File.Exists(args[1]):
+                    Console.Error.WriteLine($"File not found: {args[1]}");
+                    return 2;
+
                 case "upload":
                     var partSize = Option(args, "--part-size-mb", 8) * 1024 * 1024;
                     var parallel = Option(args, "--parallel", 4);
                     var file = await new Uploader(client, Console.WriteLine).UploadAsync(args[1], partSize, parallel, cancel.Token);
                     Console.WriteLine(file.FileId);
                     return 0;
+
+                case "link" when !Guid.TryParse(args[1], out _):
+                    Console.Error.WriteLine($"Not a file id: {args[1]}");
+                    return 2;
 
                 case "link":
                     var minutes = Option(args, "--minutes", 15);
