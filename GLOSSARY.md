@@ -32,3 +32,6 @@
 | **Key id (`kid`)** | The name of the signing key a link was made with. It lets us add a new key, sign new links with it and still accept old links until the old key is removed (key rotation). |
 | **Variant** | Which bytes a link opens: `original` (the uploaded file) or `thumbnail`. It is part of the signed message, so it cannot be changed in the URL. |
 | **Constant-time comparison** | `CryptographicOperations.FixedTimeEquals`: compares two byte arrays in the same time whether the first or the last byte differs, so timing does not leak how much of a guess was right. |
+| **Range request** | `Range: bytes=600-` asks for only part of a file. The answer is `206 Partial Content` with `Content-Range: bytes 600-999/1000`. This is how a broken download continues. |
+| **`If-Range`** | "Send me the range only if the file is still the one with this ETag; otherwise send the whole file." It stops a resumed download from gluing two different files together. |
+| **`nosniff`** | `X-Content-Type-Options: nosniff` tells the browser to trust our `Content-Type` and not guess, so an uploaded HTML file is never run as a page. |
