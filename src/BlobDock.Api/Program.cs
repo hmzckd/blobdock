@@ -1,13 +1,23 @@
 using System.Text.Json;
+using BlobDock.Api;
+using BlobDock.Api.Health;
+using BlobDock.Core;
+using BlobDock.Core.Storage;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddBlobDockCore(builder.Configuration);
+builder.Services.AddSingleton<BucketInitializer>();
 builder.Services.AddControllers();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres")
+    .AddCheck<ObjectStorageHealthCheck>("storage");
 
 var app = builder.Build();
+
+await app.InitializeAsync();
 
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteHealthAsync });

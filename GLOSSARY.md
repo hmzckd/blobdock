@@ -11,3 +11,8 @@
 | **Metadata** | Facts about a file: its name, size, hash and state. BlobDock keeps metadata in PostgreSQL and the bytes in object storage. |
 | **Controller** | A class that groups related HTTP endpoints in ASP.NET Core. Each public method with an `[HttpGet]`-style attribute is one endpoint. |
 | **Health check** | An endpoint (`/health`) that says whether the service and the systems it depends on are working. |
+| **Path-style addressing** | Calling the store as `http://host:9000/blobdock/key` instead of `http://blobdock.host:9000/key`. Local S3 stores need it (`ForcePathStyle = true`). |
+| **Upload session** | One row in `uploads`: a file that is being uploaded in parts and is not finished yet. |
+| **Part** | One numbered piece of an upload (`upload_parts`). Parts are numbered from 1. |
+| **Migration** | A versioned schema change (EF Core migrations in `src/BlobDock.Core/Data/Migrations`). The API applies them on startup. |
+| **Testcontainers** | A library that starts real Docker containers (PostgreSQL, RustFS) for the tests and removes them afterwards. |

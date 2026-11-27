@@ -1,0 +1,76 @@
+using Amazon.S3;
+using BlobDock.Core.Data;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.PostgreSql;
+
+[assembly: AssemblyFixture(typeof(BlobDock.Tests.BlobDockApp))]
+
+namespace BlobDock.Tests;
+
+public sealed class BlobDockApp : IAsyncLifetime
+{
+    public const string Bucket = "blobdock";
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
+        .WithDatabase("blobdock")
+        .WithUsername("blobdock")
+        .WithPassword("blobdock")
+        .Build();
+
+    private readonly IContainer _storage = new ContainerBuilder("rustfs/rustfs:1.0.7")
+        .WithEnvironment("RUSTFS_ACCESS_KEY", "blobdock")
+        .WithEnvironment("RUSTFS_SECRET_KEY", "blobdock-secret")
+        .WithPortBinding(9000, true)
+        .WithWaitStrategy(Wait.ForUnixContainer()
+            .UntilHttpRequestIsSucceeded(request => request.ForPort(9000).ForPath("/health")))
+        .Build();
+
+    private WebApplicationFactory<Program>? _factory;
+
+    public WebApplicationFactory<Program> Factory =>
+        _factory ?? throw new InvalidOperationException("The app is not started.");
+
+    public string ConnectionString => _postgres.GetConnectionString();
+
+    public string StorageUrl => $"http://{_storage.Hostname}:{_storage.GetMappedPublicPort(9000)}";
+
+    public HttpClient CreateClient() => Factory.CreateClient();
+
+    public WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder> configure) =>
+        Factory.WithWebHostBuilder(configure);
+
+    public IAmazonS3 S3 => Factory.Services.GetRequiredService<IAmazonS3>();
+
+    public BlobDockDbContext CreateDbContext() =>
+        Factory.Services.CreateScope().ServiceProvider.GetRequiredService<BlobDockDbContext>();
+
+    public async ValueTask InitializeAsync()
+    {
+        await Task.WhenAll(_postgres.StartAsync(), _storage.StartAsync());
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Postgres", ConnectionString);
+            builder.UseSetting("Storage:ServiceUrl", StorageUrl);
+            builder.UseSetting("Storage:AccessKey", "blobdock");
+            builder.UseSetting("Storage:SecretKey", "blobdock-secret");
+            builder.UseSetting("Storage:Bucket", Bucket);
+        });
+
+        _ = _factory.Server;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+
+        await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _storage.DisposeAsync().AsTask());
+    }
+}

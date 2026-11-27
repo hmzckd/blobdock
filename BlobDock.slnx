@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/BlobDock.Api/BlobDock.Api.csproj" />
+    <Project Path="src/BlobDock.Core/BlobDock.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BlobDock.Tests/BlobDock.Tests.csproj" />
