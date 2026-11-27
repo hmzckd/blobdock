@@ -44,3 +44,7 @@
 | **Recurring job** | A job Hangfire runs on a schedule (cron). BlobDock has `expire-uploads`, `purge-deleted-files` and `requeue-thumbnails`. |
 | **Sweeper** | A recurring job that looks for work that should have happened but did not (a thumbnail still `PENDING` after 10 minutes) and queues it again. |
 | **Soft delete** | Deleting by setting `deleted_at` instead of removing the row. The file disappears from the API at once; its bytes are removed later. |
+| **Checkpoint file** | A small file next to the source (`photo.jpg.blobdock-upload`) where the CLI writes the upload id, size and hash. Running the same command again reads it and continues the same upload. Downloads keep the ETag in `<target>.blobdock-download`. |
+| **Retry with backoff** | When a call fails for a reason that may pass (5xx, 408, 429, a broken connection), the CLI waits and tries again: 1 s, 2 s, 4 s, 8 s, up to 5 attempts. |
+| **Jitter** | A small random delay added to each backoff wait, so many clients that failed at the same moment do not all retry at the same moment. |
+| **Parallel upload** | Sending several parts at the same time (`--parallel 4`). Parts are independent, so the order they arrive in does not matter. |

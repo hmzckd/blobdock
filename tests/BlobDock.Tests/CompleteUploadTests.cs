@@ -125,6 +125,32 @@ public sealed class CompleteUploadTests(BlobDockApp app)
     }
 
     [Fact]
+    public async Task A_client_that_disconnects_during_complete_does_not_leave_the_upload_half_done()
+    {
+        var (upload, bytes) = await _client.UploadAllPartsAsync(32 * MiB, partSize: 16 * MiB);
+        using var disconnect = new CancellationTokenSource();
+
+        var request = _client.PostAsJsonAsync(
+            $"/api/uploads/{upload.UploadId}/complete", new CompleteUploadRequest(Sha256Of(bytes)), disconnect.Token);
+        var status = UploadStatus.InProgress;
+        for (var i = 0; i < 1000 && status == UploadStatus.InProgress; i++)
+        {
+            status = (await _client.GetUploadAsync(upload.UploadId)).Status;
+        }
+
+        disconnect.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+
+        for (var i = 0; i < 100 && status == UploadStatus.Completing; i++)
+        {
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            status = (await _client.GetUploadAsync(upload.UploadId)).Status;
+        }
+
+        Assert.Equal(UploadStatus.Completed, status);
+    }
+
+    [Fact]
     public async Task Completing_schedules_a_thumbnail()
     {
         var scheduler = new RecordingThumbnailScheduler();

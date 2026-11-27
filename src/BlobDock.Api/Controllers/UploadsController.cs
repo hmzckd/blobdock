@@ -27,6 +27,7 @@ public sealed partial class UploadsController(
     IOptions<UploadOptions> limits,
     IThumbnailScheduler thumbnails,
     TimeProvider time,
+    IHostApplicationLifetime lifetime,
     ILogger<UploadsController> logger) : ControllerBase
 {
     private const string DefaultContentType = "application/octet-stream";
@@ -251,6 +252,8 @@ public sealed partial class UploadsController(
         {
             return UploadNotInProgress(upload, now);
         }
+
+        ct = lifetime.ApplicationStopping;
 
         var received = upload.Parts.Select(p => p.PartNumber).ToHashSet();
         var missing = Enumerable.Range(1, upload.PartCount).Where(n => !received.Contains(n)).ToList();

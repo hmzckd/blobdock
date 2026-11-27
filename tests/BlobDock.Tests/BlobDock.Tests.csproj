@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\BlobDock.Api\BlobDock.Api.csproj" />
     <ProjectReference Include="..\..\src\BlobDock.Worker\BlobDock.Worker.csproj" />
+    <ProjectReference Include="..\..\src\BlobDock.Cli\BlobDock.Cli.csproj" />
   </ItemGroup>
 
 </Project>
