@@ -15,6 +15,7 @@ public sealed class BlobDockApp : IAsyncLifetime
 {
     public const string Bucket = "blobdock";
     public const string ApiKey = "test-api-key-0123456789";
+    public const string SigningKey = "test-signing-key-k1-0123456789abcdef";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
         .WithDatabase("blobdock")
@@ -69,6 +70,8 @@ public sealed class BlobDockApp : IAsyncLifetime
             builder.UseSetting("Storage:SecretKey", "blobdock-secret");
             builder.UseSetting("Storage:Bucket", Bucket);
             builder.UseSetting("ApiKey:Key", ApiKey);
+            builder.UseSetting("Signing:ActiveKeyId", "k1");
+            builder.UseSetting("Signing:Keys:k1", SigningKey);
         });
 
         _ = _factory.Server;

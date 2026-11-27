@@ -27,3 +27,8 @@
 | **Stored file** | A row in `files`. A file exists only after its upload was completed and its SHA-256 matched. |
 | **Conditional update** | `UPDATE ... WHERE id = @id AND status = 'IN_PROGRESS'`. Only one of many concurrent requests can change the row; the others see 0 rows changed. |
 | **Race condition** | A bug that only shows when two requests run at the same time and the result depends on which one is faster. |
+| **Signed link** | A download URL that carries its own proof: `/d/{fileId}?v=original&exp=...&kid=k1&sig=...`. The server recomputes the signature; if it matches and `exp` is in the future, the download is allowed. Nothing is stored in the database. |
+| **HMAC-SHA256** | A signature made from a secret key and a message. Without the key nobody can produce a valid signature, and changing one character of the message changes the signature. |
+| **Key id (`kid`)** | The name of the signing key a link was made with. It lets us add a new key, sign new links with it and still accept old links until the old key is removed (key rotation). |
+| **Variant** | Which bytes a link opens: `original` (the uploaded file) or `thumbnail`. It is part of the signed message, so it cannot be changed in the URL. |
+| **Constant-time comparison** | `CryptographicOperations.FixedTimeEquals`: compares two byte arrays in the same time whether the first or the last byte differs, so timing does not leak how much of a guess was right. |

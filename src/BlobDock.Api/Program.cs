@@ -2,12 +2,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BlobDock.Api;
 using BlobDock.Api.Health;
+using BlobDock.Api.Links;
 using BlobDock.Api.Security;
 using BlobDock.Core;
 using BlobDock.Core.Storage;
 using BlobDock.Core.Thumbnails;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +21,12 @@ builder.Services.AddOptions<ApiKeyOptions>()
     .Bind(builder.Configuration.GetSection(ApiKeyOptions.Section))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+builder.Services.AddOptions<SigningOptions>()
+    .Bind(builder.Configuration.GetSection(SigningOptions.Section))
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<SigningOptions>, SigningOptionsValidator>();
+builder.Services.AddSingleton<LinkSigner>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers()
