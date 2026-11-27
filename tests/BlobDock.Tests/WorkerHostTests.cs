@@ -12,10 +12,7 @@ using static BlobDock.Tests.Uploads;
 
 namespace BlobDock.Tests;
 
-[CollectionDefinition(nameof(WorkerHostTests), DisableParallelization = true)]
-public sealed class WorkerHostCollection;
-
-[Collection(nameof(WorkerHostTests))]
+[Collection(RunsAlone.Name)]
 public sealed class WorkerHostTests(BlobDockApp app)
 {
     private readonly HttpClient _client = app.CreateApiClient();

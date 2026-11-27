@@ -12,6 +12,7 @@ using static BlobDock.Tests.Uploads;
 
 namespace BlobDock.Tests;
 
+[Collection(RunsAlone.Name)]
 public sealed class MaintenanceTests(BlobDockApp app)
 {
     private readonly HttpClient _client = app.CreateApiClient();
