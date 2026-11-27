@@ -13,6 +13,8 @@ public sealed record CreateUploadResponse(Guid UploadId, int PartSize, int PartC
 
 public sealed record PartResponse(int PartNumber, long Size, string Sha256);
 
+public sealed record PartUploadedResponse(int PartNumber, long Size, string Sha256, string ETag);
+
 public sealed record UploadResponse(
     Guid UploadId,
     string FileName,

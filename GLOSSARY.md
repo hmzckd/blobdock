@@ -19,3 +19,7 @@
 | **Multipart upload** | The S3 way to upload a big object in numbered parts: start it (`CreateMultipartUpload`), send parts (`UploadPart`), then join them (`CompleteMultipartUpload`) or cancel it (`AbortMultipartUpload`). |
 | **API key** | A shared secret in the `X-Api-Key` header. Every `/api/...` endpoint needs it; `/health` and signed download links do not. |
 | **ProblemDetails** | The standard JSON error format (RFC 9457): `type`, `title`, `status`, `detail`. Every BlobDock error uses it. |
+| **SHA-256** | A hash function. The same bytes always give the same 64 hex characters; changing one byte changes the result completely. Used to detect damaged parts and files. |
+| **Streaming** | Processing data piece by piece as it arrives, instead of loading all of it into memory first. |
+| **Spooling** | Writing a stream to a temporary file so it can be read again from the start. |
+| **Idempotent** | Doing the same request twice has the same effect as doing it once. Sending a part again is idempotent. |
