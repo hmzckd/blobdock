@@ -14,3 +14,18 @@ jobs:
 
       - name: Run tests
         run: dotnet test
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the images and start everything
+        run: docker compose --profile app up --build -d --wait
+
+      - name: Check health
+        run: curl -fsS http://localhost:5090/health
+
+      - name: Show logs
+        if: failure()
+        run: docker compose --profile app logs

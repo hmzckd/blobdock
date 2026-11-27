@@ -48,3 +48,6 @@
 | **Retry with backoff** | When a call fails for a reason that may pass (5xx, 408, 429, a broken connection), the CLI waits and tries again: 1 s, 2 s, 4 s, 8 s, up to 5 attempts. |
 | **Jitter** | A small random delay added to each backoff wait, so many clients that failed at the same moment do not all retry at the same moment. |
 | **Parallel upload** | Sending several parts at the same time (`--parallel 4`). Parts are independent, so the order they arrive in does not matter. |
+| **Docker image** | A packaged, runnable copy of a program with everything it needs. BlobDock has two: the API and the worker, built from one `Dockerfile`. |
+| **Multi-stage build** | A `Dockerfile` with several `FROM` lines. The first stage has the full .NET SDK and compiles the code; the final stages copy only the compiled output onto the smaller ASP.NET Core runtime image. |
+| **Compose profile** | A label on compose services that keeps them off by default. `docker compose up` starts only PostgreSQL and RustFS; `docker compose --profile app up` also starts the API and the worker. |
