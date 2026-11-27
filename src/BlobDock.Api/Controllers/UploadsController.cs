@@ -235,14 +235,18 @@ public sealed partial class UploadsController(
             return ValidationProblem(ModelState);
         }
 
-        var upload = await db.Uploads.Include(u => u.Parts).SingleOrDefaultAsync(u => u.Id == id, ct);
+        var now = time.GetUtcNow();
+        var claimed = await db.Uploads
+            .Where(u => u.Id == id && u.Status == UploadStatus.InProgress && u.ExpiresAt > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Status, UploadStatus.Completing), ct);
+
+        var upload = await db.Uploads.AsNoTracking().Include(u => u.Parts).SingleOrDefaultAsync(u => u.Id == id, ct);
         if (upload is null)
         {
             return UploadNotFound();
         }
 
-        var now = time.GetUtcNow();
-        if (!upload.AcceptsChanges(now))
+        if (claimed == 0)
         {
             return UploadNotInProgress(upload, now);
         }
@@ -251,28 +255,37 @@ public sealed partial class UploadsController(
         var missing = Enumerable.Range(1, upload.PartCount).Where(n => !received.Contains(n)).ToList();
         if (missing.Count > 0)
         {
+            await MoveAsync(id, UploadStatus.Completing, UploadStatus.InProgress, ct);
             return Problems.Result(HttpContext, StatusCodes.Status409Conflict, "Some parts are missing.",
                 $"{missing.Count} of {upload.PartCount} parts have not been uploaded yet.",
                 new Dictionary<string, object?> { ["missingParts"] = missing });
         }
 
-        await s3.CompleteMultipartUploadAsync(new CompleteMultipartUploadRequest
+        try
         {
-            BucketName = storage.Value.Bucket,
-            Key = upload.ObjectKey,
-            UploadId = upload.S3UploadId,
-            PartETags = upload.Parts
-                .OrderBy(p => p.PartNumber)
-                .Select(p => new PartETag(p.PartNumber, p.ETag))
-                .ToList()
-        }, ct);
+            await s3.CompleteMultipartUploadAsync(new CompleteMultipartUploadRequest
+            {
+                BucketName = storage.Value.Bucket,
+                Key = upload.ObjectKey,
+                UploadId = upload.S3UploadId,
+                PartETags = upload.Parts
+                    .OrderBy(p => p.PartNumber)
+                    .Select(p => new PartETag(p.PartNumber, p.ETag))
+                    .ToList()
+            }, ct);
+        }
+        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.BadRequest)
+        {
+            await MoveAsync(id, UploadStatus.Completing, UploadStatus.InProgress, ct);
+            return Problems.Result(HttpContext, StatusCodes.Status409Conflict, "The parts changed while completing.",
+                "A part was replaced during the request. Check the parts and complete again.");
+        }
 
         var sha256 = await HashStoredObjectAsync(upload.ObjectKey, ct);
         if (!string.Equals(sha256, request.Sha256, StringComparison.OrdinalIgnoreCase))
         {
             await s3.DeleteObjectAsync(storage.Value.Bucket, upload.ObjectKey, ct);
-            upload.Status = UploadStatus.Aborted;
-            await db.SaveChangesAsync(ct);
+            await MoveAsync(id, UploadStatus.Completing, UploadStatus.Aborted, ct);
             return Problems.Result(HttpContext, StatusCodes.Status422UnprocessableEntity, "The file checksum does not match.",
                 $"The joined file has SHA-256 {sha256}. The upload was aborted; start a new one.");
         }
@@ -288,9 +301,14 @@ public sealed partial class UploadsController(
             ThumbnailStatus = ThumbnailStatus.Pending,
             CreatedAt = time.GetUtcNow()
         };
-        db.Files.Add(file);
-        upload.Status = UploadStatus.Completed;
-        await db.SaveChangesAsync(ct);
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            db.Files.Add(file);
+            await db.SaveChangesAsync(ct);
+            await MoveAsync(id, UploadStatus.Completing, UploadStatus.Completed, ct);
+            await transaction.CommitAsync(ct);
+        }
 
         thumbnails.Schedule(file.Id);
 
@@ -300,19 +318,17 @@ public sealed partial class UploadsController(
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Abort(Guid id, CancellationToken ct)
     {
-        var upload = await db.Uploads.SingleOrDefaultAsync(u => u.Id == id, ct);
+        var aborted = await MoveAsync(id, UploadStatus.InProgress, UploadStatus.Aborted, ct);
+        var upload = await db.Uploads.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
         if (upload is null)
         {
             return UploadNotFound();
         }
 
-        if (upload.Status != UploadStatus.InProgress)
+        if (!aborted)
         {
             return UploadNotInProgress(upload, time.GetUtcNow());
         }
-
-        upload.Status = UploadStatus.Aborted;
-        await db.SaveChangesAsync(ct);
 
         try
         {
@@ -324,6 +340,11 @@ public sealed partial class UploadsController(
 
         return NoContent();
     }
+
+    private async Task<bool> MoveAsync(Guid id, UploadStatus from, UploadStatus to, CancellationToken ct) =>
+        await db.Uploads
+            .Where(u => u.Id == id && u.Status == from)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Status, to), ct) == 1;
 
     private async Task<string> HashStoredObjectAsync(string key, CancellationToken ct)
     {

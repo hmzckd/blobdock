@@ -25,3 +25,5 @@
 | **Idempotent** | Doing the same request twice has the same effect as doing it once. Sending a part again is idempotent. |
 | **ETag** | A short tag the object store returns for every stored part or object. Joining a multipart upload needs the ETag of each part. |
 | **Stored file** | A row in `files`. A file exists only after its upload was completed and its SHA-256 matched. |
+| **Conditional update** | `UPDATE ... WHERE id = @id AND status = 'IN_PROGRESS'`. Only one of many concurrent requests can change the row; the others see 0 rows changed. |
+| **Race condition** | A bug that only shows when two requests run at the same time and the result depends on which one is faster. |
