@@ -5,6 +5,7 @@ using BlobDock.Api.Health;
 using BlobDock.Api.Security;
 using BlobDock.Core;
 using BlobDock.Core.Storage;
+using BlobDock.Core.Thumbnails;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -12,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBlobDockCore(builder.Configuration);
 builder.Services.AddSingleton<BucketInitializer>();
+builder.Services.AddSingleton<IThumbnailScheduler, NoThumbnailScheduler>();
 
 builder.Services.AddOptions<ApiKeyOptions>()
     .Bind(builder.Configuration.GetSection(ApiKeyOptions.Section))

@@ -7,6 +7,7 @@ using BlobDock.Api.Errors;
 using BlobDock.Api.Security;
 using BlobDock.Core.Data;
 using BlobDock.Core.Storage;
+using BlobDock.Core.Thumbnails;
 using BlobDock.Core.Uploads;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +25,7 @@ public sealed partial class UploadsController(
     IAmazonS3 s3,
     IOptions<StorageOptions> storage,
     IOptions<UploadOptions> limits,
+    IThumbnailScheduler thumbnails,
     TimeProvider time) : ControllerBase
 {
     private const string DefaultContentType = "application/octet-stream";
@@ -219,6 +221,116 @@ public sealed partial class UploadsController(
         }
 
         return stored;
+    }
+
+    [HttpPost("{id:guid}/complete")]
+    public async Task<ActionResult<CompleteUploadResponse>> Complete(
+        Guid id,
+        CompleteUploadRequest request,
+        CancellationToken ct)
+    {
+        if (!Sha256Hex().IsMatch(request.Sha256))
+        {
+            ModelState.AddModelError(nameof(request.Sha256), "Send the SHA-256 of the whole file as 64 hex characters.");
+            return ValidationProblem(ModelState);
+        }
+
+        var upload = await db.Uploads.Include(u => u.Parts).SingleOrDefaultAsync(u => u.Id == id, ct);
+        if (upload is null)
+        {
+            return UploadNotFound();
+        }
+
+        var now = time.GetUtcNow();
+        if (!upload.AcceptsChanges(now))
+        {
+            return UploadNotInProgress(upload, now);
+        }
+
+        var received = upload.Parts.Select(p => p.PartNumber).ToHashSet();
+        var missing = Enumerable.Range(1, upload.PartCount).Where(n => !received.Contains(n)).ToList();
+        if (missing.Count > 0)
+        {
+            return Problems.Result(HttpContext, StatusCodes.Status409Conflict, "Some parts are missing.",
+                $"{missing.Count} of {upload.PartCount} parts have not been uploaded yet.",
+                new Dictionary<string, object?> { ["missingParts"] = missing });
+        }
+
+        await s3.CompleteMultipartUploadAsync(new CompleteMultipartUploadRequest
+        {
+            BucketName = storage.Value.Bucket,
+            Key = upload.ObjectKey,
+            UploadId = upload.S3UploadId,
+            PartETags = upload.Parts
+                .OrderBy(p => p.PartNumber)
+                .Select(p => new PartETag(p.PartNumber, p.ETag))
+                .ToList()
+        }, ct);
+
+        var sha256 = await HashStoredObjectAsync(upload.ObjectKey, ct);
+        if (!string.Equals(sha256, request.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            await s3.DeleteObjectAsync(storage.Value.Bucket, upload.ObjectKey, ct);
+            upload.Status = UploadStatus.Aborted;
+            await db.SaveChangesAsync(ct);
+            return Problems.Result(HttpContext, StatusCodes.Status422UnprocessableEntity, "The file checksum does not match.",
+                $"The joined file has SHA-256 {sha256}. The upload was aborted; start a new one.");
+        }
+
+        var file = new StoredFile
+        {
+            Id = upload.FileId,
+            FileName = upload.FileName,
+            ContentType = upload.ContentType,
+            Size = upload.TotalSize,
+            Sha256 = sha256,
+            ObjectKey = upload.ObjectKey,
+            ThumbnailStatus = ThumbnailStatus.Pending,
+            CreatedAt = time.GetUtcNow()
+        };
+        db.Files.Add(file);
+        upload.Status = UploadStatus.Completed;
+        await db.SaveChangesAsync(ct);
+
+        thumbnails.Schedule(file.Id);
+
+        return Created($"/api/files/{file.Id}", new CompleteUploadResponse(file.Id, file.Size, file.Sha256));
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Abort(Guid id, CancellationToken ct)
+    {
+        var upload = await db.Uploads.SingleOrDefaultAsync(u => u.Id == id, ct);
+        if (upload is null)
+        {
+            return UploadNotFound();
+        }
+
+        if (upload.Status != UploadStatus.InProgress)
+        {
+            return UploadNotInProgress(upload, time.GetUtcNow());
+        }
+
+        upload.Status = UploadStatus.Aborted;
+        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            await s3.AbortMultipartUploadAsync(storage.Value.Bucket, upload.ObjectKey, upload.S3UploadId, ct);
+        }
+        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+        }
+
+        return NoContent();
+    }
+
+    private async Task<string> HashStoredObjectAsync(string key, CancellationToken ct)
+    {
+        using var stored = await s3.GetObjectAsync(storage.Value.Bucket, key, ct);
+        await using var hashing = new HashingReadStream(stored.ResponseStream);
+        await hashing.CopyToAsync(Stream.Null, ct);
+        return hashing.HashHex();
     }
 
     private void ValidateCreate(CreateUploadRequest request)

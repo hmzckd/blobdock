@@ -23,3 +23,5 @@
 | **Streaming** | Processing data piece by piece as it arrives, instead of loading all of it into memory first. |
 | **Spooling** | Writing a stream to a temporary file so it can be read again from the start. |
 | **Idempotent** | Doing the same request twice has the same effect as doing it once. Sending a part again is idempotent. |
+| **ETag** | A short tag the object store returns for every stored part or object. Joining a multipart upload needs the ETag of each part. |
+| **Stored file** | A row in `files`. A file exists only after its upload was completed and its SHA-256 matched. |

@@ -79,4 +79,25 @@ public static class Uploads
 
         return (upload, bytes);
     }
+
+    public static Task<HttpResponseMessage> CompleteAsync(this HttpClient client, Guid uploadId, string sha256) =>
+        client.PostAsJsonAsync(
+            $"/api/uploads/{uploadId}/complete",
+            new CompleteUploadRequest(sha256),
+            TestContext.Current.CancellationToken);
+
+    public static async Task<(CompleteUploadResponse File, byte[] Bytes)> UploadFileAsync(
+        this HttpClient client,
+        long size,
+        int partSize = 5 * MiB,
+        string fileName = "report.pdf",
+        string? contentType = "application/pdf",
+        byte[]? bytes = null)
+    {
+        var (upload, content) = await client.UploadAllPartsAsync(size, partSize, fileName, contentType, bytes);
+        var response = await client.CompleteAsync(upload.UploadId, Sha256Of(content));
+        response.EnsureSuccessStatusCode();
+        var file = await response.Content.ReadFromJsonAsync<CompleteUploadResponse>(Json, TestContext.Current.CancellationToken);
+        return (file!, content);
+    }
 }

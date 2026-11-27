@@ -27,3 +27,7 @@ public sealed record UploadResponse(
     Guid? FileId,
     IReadOnlyList<PartResponse> ReceivedParts,
     IReadOnlyList<int> MissingParts);
+
+public sealed record CompleteUploadRequest([Required] string Sha256);
+
+public sealed record CompleteUploadResponse(Guid FileId, long Size, string Sha256);
